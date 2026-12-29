@@ -1,122 +1,216 @@
 (function () {
   const $ = id => document.getElementById(id);
+  const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
   const S = window.STYLE, KEY = 'hanjang-cards-v1';
-  const KIND = { cover: '표지', body: '본문', list: '목록', quote: '인용', closing: '마무리' };
+  const KIND = { cover: '표지', body: '본문', list: '목록', quote: '인용', closing: '끝' };
+  const TEXT = { label: '이름표', title: '제목', body: '내용' };
   const images = new Map(); // dataURL → 불러온 이미지
-  let history = [], lastEdit = '', drawId = 0;
+  let past = [], future = [], lastEdit = '', drawId = 0, editing = null, regions = [], ready = false;
 
-  const fresh = () => ({
-    cards: parseCards(S.sample, S.closing), at: 0, source: S.sample, addClosing: true,
-    palette: S.defaultPalette, font: S.defaultFont, ratio: S.defaultRatio, handle: S.handle
-  });
-  let state = fresh();
+  /* ---------- 상태 ---------- */
+  let state = {
+    cards: [], at: 0, source: '', addClosing: true, palette: S.defaultPalette, custom: '#7A5CFF',
+    font: S.defaultFont, ratio: S.defaultRatio, design: S.defaultDesign, handle: S.handle
+  };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && saved.cards && saved.cards.length) state = { ...state, ...saved };
-  } catch (e) { /* 저장된 내용이 없거나 읽을 수 없으면 예시로 시작 */ }
-  if (!S.palettes[state.palette]) state.palette = S.defaultPalette;
+    if (saved && Array.isArray(saved.cards)) state = { ...state, ...saved };
+  } catch (e) { /* 저장된 내용이 없으면 시작 화면부터 */ }
+  if (state.palette !== 'custom' && !S.palettes[state.palette]) state.palette = S.defaultPalette;
   if (!S.fonts[state.font]) state.font = S.defaultFont;
   if (!RATIOS[state.ratio]) state.ratio = S.defaultRatio;
-  state.at = Math.min(state.at, state.cards.length - 1);
+  if (!DESIGNS[state.design]) state.design = 'fold';
+  state.at = Math.max(0, Math.min(state.at, state.cards.length - 1));
 
   const card = () => state.cards[state.at];
+  const colors = (s = state) => s.palette === 'custom' ? customPalette(s.custom) : S.palettes[s.palette];
   const say = text => { $('notice').textContent = text; };
-
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
-    catch (e) { return false; }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
   }
 
   // tag가 같은 연속 입력은 되돌리기 한 번으로 묶습니다.
   function change(fn, tag = '') {
     if (!tag || tag !== lastEdit) {
-      history.push(JSON.stringify(state));
-      if (history.length > 40) history.shift();
+      past.push(JSON.stringify(state));
+      if (past.length > 40) past.shift();
     }
-    lastEdit = tag;
+    future = []; lastEdit = tag;
     fn();
-    say(save() ? '' : '브라우저 저장 공간이 가득 찼어요. 새로고침하기 전에 이미지를 저장하세요.');
-    if (!tag) fillForm();
+    say(save() ? '' : '브라우저 저장 공간이 가득 찼어요. 창을 닫기 전에 이미지를 저장하세요.');
+    fillForm();
     draw();
   }
+  function travel(from, to, text) {
+    if (!from.length) return;
+    to.push(JSON.stringify(state));
+    state = JSON.parse(from.pop()); lastEdit = '';
+    save(); fillForm(); show(state.cards.length ? 'editor' : 'start'); say(text);
+  }
 
+  /* ---------- 그리기 ---------- */
   function loadImage(src) {
     if (!src) return null;
     if (!images.has(src)) images.set(src, new Promise((ok, no) => {
-      const i = new Image();
-      i.onload = () => ok(i); i.onerror = no; i.src = src;
+      const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src;
     }));
     return images.get(src);
   }
-
   // 한글 글꼴은 글자별로 나뉘어 있어, 실제로 쓰는 글자를 먼저 불러와야 합니다.
-  function loadFonts() {
-    const f = S.fonts[state.font];
-    const text = state.handle + state.cards.map(c => c.title + c.body).join('');
+  function loadFonts(s = state) {
+    const f = S.fonts[s.font];
+    const text = '0123456789/' + s.handle + s.cards.map(c => (c.label || '') + c.title + c.body).join('');
     return Promise.all([
       document.fonts.load(`${f.titleWeight} 40px "${f.title}"`, text),
-      ...[400, 500].map(w => document.fonts.load(`${w} 40px "${f.body}"`, text))
+      ...[400, 500, 700].map(w => document.fonts.load(`${w} 40px "${f.body}"`, text))
     ]).catch(() => {});
   }
-
-  async function paint(canvas, i) {
-    const c = state.cards[i];
+  async function paint(canvas, i, s = state, extra = {}) {
+    const c = s.cards[i];
     const image = await Promise.resolve(loadImage(c.photo)).catch(() => null);
     return renderCard(canvas, c, {
-      index: i, total: state.cards.length, palette: S.palettes[state.palette],
-      font: S.fonts[state.font], ratio: state.ratio, handle: state.handle, image
+      index: i, total: s.cards.length, palette: colors(s), font: S.fonts[s.font],
+      ratio: s.ratio, design: s.design, handle: s.handle, image, ...extra
     });
+  }
+  const big = el('canvas');
+  function shrink(target, width) {
+    target.width = width; target.height = Math.round(width * big.height / big.width);
+    const c = target.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(big, 0, 0, target.width, target.height);
+  }
+
+  function theme() {
+    const p = colors(), css = document.documentElement.style;
+    css.setProperty('--bg', p.bg); css.setProperty('--ink', p.ink); css.setProperty('--stage', p.stage);
   }
 
   async function draw() {
-    const id = ++drawId;
-    const p = S.palettes[state.palette], css = document.documentElement.style;
-    css.setProperty('--bg', p.bg); css.setProperty('--ink', p.ink); css.setProperty('--stage', p.stage);
-    document.querySelectorAll('fieldset button').forEach(b =>
-      b.setAttribute('aria-pressed', state[b.dataset.key] === b.dataset.value));
-    const last = state.cards.length - 1;
-    $('undo').disabled = !history.length;
+    if ($('editor').hidden || !card()) return;
+    const id = ++drawId, last = state.cards.length - 1, c = card();
+    theme();
+    document.querySelectorAll('[data-key]').forEach(b => b.setAttribute('aria-pressed', state[b.dataset.key] === b.dataset.value));
+    document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', c.kind === b.dataset.kind));
+    document.querySelectorAll('[data-pos]').forEach(b => b.setAttribute('aria-pressed', !!c.photo && (c.photoPos || 'full') === b.dataset.pos));
+    $('photo-tools').hidden = !c.photo;
+    $('undo').disabled = !past.length; $('redo').disabled = !future.length;
     $('prev').disabled = $('left').disabled = state.at === 0;
     $('next').disabled = $('right').disabled = state.at === last;
     $('remove').disabled = last === 0;
-    $('photo-off').disabled = !card().photo;
-    $('card-heading').textContent = `${state.at + 1}번째 카드 고치기`;
-    $('body-label').textContent = card().kind === 'list' ? '내용 (한 줄에 하나씩)' : '내용';
-    $('preview').setAttribute('aria-label', `${state.at + 1}번째 카드: ${card().title}`);
+    $('body-label').textContent = c.kind === 'list' ? '내용 (한 줄에 하나씩)' : '내용';
+    $('preview').setAttribute('aria-label', `${state.at + 1}번째 카드: ${c.title}`);
 
     await loadFonts();
     if (id !== drawId) return;
-    const { over } = await paint($('preview'), state.at);
+    const buffer = el('canvas');
+    const result = await paint(buffer, state.at, state, { hide: editing && editing.key });
     if (id !== drawId) return;
-    if (over) say('글이 카드보다 길어요. 줄이거나 두 장으로 나눠 주세요.');
+    const view = $('preview');
+    view.width = buffer.width; view.height = buffer.height;
+    view.getContext('2d').drawImage(buffer, 0, 0);
+    regions = result.regions;
+    if (result.over) say('글이 카드보다 길어요. 줄이거나 두 장으로 나눠 주세요.');
+    place();
 
     const strip = $('strip');
     while (strip.children.length > state.cards.length) strip.lastChild.remove();
-    while (strip.children.length < state.cards.length) {
-      const b = document.createElement('button'), n = strip.children.length;
-      b.append(document.createElement('canvas'));
-      b.onclick = () => go(n);
-      strip.append(b);
-    }
-    const big = document.createElement('canvas');
+    while (strip.children.length < state.cards.length) strip.append(thumb(strip.children.length));
     for (let i = 0; i <= last; i++) {
       await paint(big, i);
       if (id !== drawId) return;
-      const b = strip.children[i], t = b.firstChild;
+      const b = strip.children[i];
       b.setAttribute('aria-label', `${i + 1}번째 카드, ${KIND[state.cards[i].kind]}`);
       b.setAttribute('aria-current', i === state.at);
-      t.height = 224; t.width = Math.round(224 * big.width / big.height);
-      t.getContext('2d').drawImage(big, 0, 0, t.width, t.height);
+      shrink(b.firstChild, 220);
+    }
+    for (const b of $('designs').children) {
+      await paint(big, state.at, state, { design: b.dataset.value });
+      if (id !== drawId) return;
+      shrink(b.firstChild, 200);
     }
   }
 
-  function fillForm() {
-    const c = card();
-    $('kind').value = c.kind; $('title').value = c.title; $('body').value = c.body;
-    $('source').value = state.source; $('add-closing').checked = state.addClosing;
-    $('handle').value = state.handle; $('photo').value = '';
+  function thumb(i) {
+    const b = el('button', { draggable: true, onclick: () => go(i) });
+    b.append(el('canvas'));
+    b.ondragstart = e => e.dataTransfer.setData('text/card', i);
+    b.ondragover = e => { if (e.dataTransfer.types.includes('text/card')) { e.preventDefault(); b.classList.add('over'); } };
+    b.ondragleave = () => b.classList.remove('over');
+    b.ondrop = e => {
+      b.classList.remove('over');
+      if (!e.dataTransfer.types.includes('text/card')) return;
+      e.preventDefault();
+      const from = +e.dataTransfer.getData('text/card');
+      if (from !== i) move(from, i);
+    };
+    return b;
   }
 
+  /* ---------- 카드 위에서 바로 고치기 ---------- */
+  // 카드 크기를 화면에 맞추고, 글 자리마다 누를 수 있는 영역을 얹습니다.
+  function place() {
+    const { w: W, h: H } = RATIOS[state.ratio], view = document.querySelector('.view');
+    const side = matchMedia('(max-width:1000px)').matches ? 0 : 128;
+    const k = Math.max(0.1, Math.min((view.clientWidth - side) / W, view.clientHeight / H));
+    $('card').style.width = W * k + 'px'; $('card').style.height = H * k + 'px';
+    const box = (node, r) => Object.assign(node.style, { left: r.x * k + 'px', top: r.y * k + 'px', width: r.w * k + 'px', height: r.h * k + 'px' });
+    if (editing) {
+      const r = regions.find(v => v.key === editing.key) || editing.region;
+      editing.region = r;
+      box(editing.node, r);
+      Object.assign(editing.node.style, {
+        font: `${r.weight} ${r.size * k}px/${r.lh} "${r.family}", sans-serif`, color: r.ink, background: r.back, textAlign: r.center ? 'center' : 'left'
+      });
+      editing.node.style.setProperty('--hot', r.ink);
+      editing.node.style.height = 'auto';
+      editing.node.style.height = editing.node.scrollHeight + 'px';
+      return;
+    }
+    $('hot').replaceChildren(...regions.map(r => {
+      const b = el('button', { title: '눌러서 고치기', onclick: () => edit(r) });
+      b.setAttribute('aria-label', `${TEXT[r.key]} 고치기`);
+      b.style.setProperty('--hot', r.ink);
+      box(b, r);
+      return b;
+    }));
+  }
+  function edit(region) {
+    const { key } = region, at = state.at;
+    const node = el('textarea', { value: card()[key] || '', spellcheck: false });
+    node.setAttribute('aria-label', TEXT[key]);
+    editing = { key, region, node };
+    $('hot').replaceChildren(node);
+    place();
+    node.focus(); node.select();
+    node.oninput = () => change(() => { state.cards[at][key] = node.value; }, key + at);
+    node.onkeydown = e => { if (e.key === 'Escape') node.blur(); };
+    node.onblur = () => { editing = null; draw(); };
+    draw();
+  }
+  const watcher = new ResizeObserver(() => { if (!$('editor').hidden && regions.length) place(); });
+  watcher.observe(document.querySelector('.view'));
+
+  /* ---------- 화면 이동 ---------- */
+  function show(name) {
+    $('start').hidden = name !== 'start'; $('editor').hidden = $('bar').hidden = name !== 'editor';
+    $('resume').hidden = name !== 'start' || !state.cards.length;
+    theme();
+    if (name === 'start') { count(); drawTopics(); } else draw();
+  }
+  function tab(name) {
+    for (const t of ['text', 'look']) {
+      $('tab-' + t).setAttribute('aria-selected', t === name);
+      $('pane-' + t).hidden = t !== name;
+    }
+  }
+  function fillForm() {
+    const c = card();
+    if (c) for (const k of Object.keys(TEXT)) if ($(k).value !== (c[k] || '')) $(k).value = c[k] || '';
+    if ($('handle').value !== state.handle) $('handle').value = state.handle;
+    $('source').value = state.source; $('add-closing').checked = state.addClosing;
+    $('custom').value = state.custom.toLowerCase();
+  }
   function go(i) {
     if (i < 0 || i >= state.cards.length) return;
     state.at = i; lastEdit = '';
@@ -124,114 +218,195 @@
     const b = $('strip').children[i];
     if (b) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
+  const move = (from, to) => change(() => {
+    const [c] = state.cards.splice(from, 1);
+    state.cards.splice(to, 0, c); state.at = to;
+  });
 
-  function options(id, key, entries, html) {
-    for (const [value, o] of entries) {
-      const b = document.createElement('button');
-      b.dataset.key = key; b.dataset.value = value;
-      html(b, o, value);
-      b.onclick = () => change(() => { state[key] = value; });
-      $(id).append(b);
+  async function drawTopics() {
+    if (ready) return;
+    ready = true;
+    for (const t of S.topics) {
+      const s = { ...state, cards: parseCards(t.text, S.closing), palette: t.palette, design: t.design, font: S.defaultFont, ratio: '4:5' };
+      const b = el('button', { onclick: () => begin(s.cards, { palette: t.palette, design: t.design }) }), c = el('canvas');
+      b.append(c, `${t.name}, ${s.cards.length}장`);
+      $('topics').append(b);
+      await loadFonts(s);
+      await paint(big, 0, s);
+      shrink(c, 440);
     }
   }
+  function begin(cards, look = {}) {
+    change(() => { Object.assign(state, look, { cards: JSON.parse(JSON.stringify(cards)), at: 0 }); });
+    tab('text'); show('editor'); scrollTo(0, 0);
+    say('카드의 글자를 누르면 바로 고칠 수 있어요.');
+  }
+  const fromSource = () => parseCards($('source').value, $('add-closing').checked ? S.closing : null);
+  function count() {
+    const n = $('source').value.trim() ? fromSource().length : 0;
+    $('count').textContent = n ? `카드 ${n}장이 만들어져요.` : '';
+  }
 
-  const toBlob = c => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('이미지 생성 실패')), 'image/png'));
-  const fileName = i => `card-${String(i + 1).padStart(2, '0')}.png`;
+  /* ---------- 사진 ---------- */
+  async function setPhoto(file) {
+    const target = state.at, url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = el('canvas');
+      c.width = img.width * k; c.height = img.height * k;
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/jpeg', 0.82);
+      change(() => { state.cards[target].photo = data; });
+    } catch (e) { say('이 파일은 사진으로 열 수 없어요. JPG나 PNG를 골라 주세요.'); }
+    URL.revokeObjectURL(url);
+  }
+  const hasFile = e => [...e.dataTransfer.types].includes('Files');
+  addEventListener('dragover', e => {
+    if (!hasFile(e)) return;
+    e.preventDefault(); $('card').classList.add('drag');
+  });
+  addEventListener('dragleave', e => { if (!e.relatedTarget) $('card').classList.remove('drag'); });
+  addEventListener('drop', e => {
+    if (!hasFile(e)) return;
+    e.preventDefault(); $('card').classList.remove('drag');
+    if (!$('editor').hidden) setPhoto(e.dataTransfer.files[0]);
+  });
+
+  /* ---------- 저장 ---------- */
+  const toBlob = (c, type) => new Promise((ok, no) =>
+    c.toBlob(b => b ? ok(b) : no(new Error('이미지 생성 실패')), type, 0.93));
+  const fileName = (i, ext) => `card-${String(i + 1).padStart(2, '0')}.${ext}`;
   function download(blob, name) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name;
+    const a = el('a', { href: URL.createObjectURL(blob), download: name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
   async function exporting(fn, done) {
-    $('save-one').disabled = $('save-all').disabled = true;
+    const buttons = ['save-all', 'save-png', 'save-jpg'].map($);
+    buttons.forEach(b => { b.disabled = true; });
     say('이미지를 만드는 중이에요.');
     try { await loadFonts(); await fn(); say(done); }
     catch (e) { console.error(e); say('저장하지 못했어요. 사진을 빼거나 다시 시도해 주세요.'); }
-    $('save-one').disabled = $('save-all').disabled = false;
+    buttons.forEach(b => { b.disabled = false; });
   }
+  const saveOne = (type, ext) => exporting(async () => {
+    const c = el('canvas'), i = state.at;
+    await paint(c, i);
+    download(await toBlob(c, type), fileName(i, ext));
+  }, `${ext.toUpperCase()} 한 장을 저장했어요.`);
 
+  /* ---------- 버튼 만들기 ---------- */
+  function options(id, key, entries, fill) {
+    for (const [value, o] of entries) {
+      const b = el('button', { type: 'button', onclick: () => change(() => { state[key] = value; }) });
+      b.dataset.key = key; b.dataset.value = value;
+      fill(b, o, value);
+      $(id).append(b);
+    }
+  }
   $('app-name').textContent = S.appName;
-  $('tagline').textContent = S.tagline;
   document.title = `${S.appName} 카드뉴스`;
-
+  options('designs', 'design', Object.entries(DESIGNS), (b, o) => b.append(el('canvas'), o.name));
   options('palettes', 'palette', Object.entries(S.palettes), (b, o) => {
-    const d = document.createElement('span'); d.className = 'dots';
-    for (const c of [o.bg, o.ink, o.accent]) { const i = document.createElement('i'); i.style.background = c; d.append(i); }
+    const d = el('span', { className: 'dots' });
+    for (const c of [o.bg, o.ink, o.accent]) { const i = el('i'); i.style.background = c; d.append(i); }
     b.append(d, o.name);
   });
-  options('fonts', 'font', Object.entries(S.fonts), (b, o) => {
-    b.textContent = o.name; b.style.fontFamily = `"${o.title}", sans-serif`;
-  });
-  options('ratios', 'ratio', Object.entries(RATIOS), (b, o, v) => {
-    const s = document.createElement('small'); s.textContent = v; b.append(o.name, s);
-  });
+  options('fonts', 'font', Object.entries(S.fonts), (b, o) => { b.textContent = o.name; b.style.fontFamily = `"${o.title}", sans-serif`; });
+  options('ratios', 'ratio', Object.entries(RATIOS), (b, o, v) => b.append(o.name, el('small', { textContent: v })));
+  for (const [k, name] of Object.entries(KIND)) {
+    const b = el('button', { type: 'button', textContent: name, onclick: () => change(() => { card().kind = k; }) });
+    b.dataset.kind = k;
+    $('kinds').append(b);
+  }
 
-  $('make').onclick = () => {
-    const cards = parseCards($('source').value, $('add-closing').checked ? S.closing : null);
-    if (!cards.length) return say('카드로 만들 글을 먼저 넣어 주세요.');
-    change(() => { state.cards = cards; state.at = 0; });
-    say(`카드 ${cards.length}장을 만들었어요. 이전 카드는 되돌리기로 복구할 수 있어요.`);
+  /* ---------- 연결 ---------- */
+  $('start-form').onsubmit = e => {
+    e.preventDefault();
+    const cards = fromSource();
+    if (!cards.length) { $('count').textContent = '카드로 만들 글을 먼저 넣어 주세요.'; return $('source').focus(); }
+    begin(cards);
   };
-  $('source').oninput = e => { state.source = e.target.value; save(); };
-  $('add-closing').onchange = e => { state.addClosing = e.target.checked; save(); };
-  $('card-form').onsubmit = e => e.preventDefault();
-  $('kind').onchange = e => change(() => { card().kind = e.target.value; });
-  for (const k of ['title', 'body']) $(k).oninput = e => change(() => { card()[k] = e.target.value; }, k + state.at);
+  $('source').oninput = e => { state.source = e.target.value; save(); count(); };
+  $('add-closing').onchange = e => { state.addClosing = e.target.checked; save(); count(); };
+  $('new').onclick = () => show('start');
+  $('resume').onclick = () => show('editor');
+  $('tab-text').onclick = () => tab('text');
+  $('tab-look').onclick = () => tab('look');
+
+  let field = $('title');
+  $('pane-text').onsubmit = e => e.preventDefault();
+  for (const k of Object.keys(TEXT)) $(k).oninput = e => change(() => { card()[k] = e.target.value; }, k + state.at);
+  for (const k of ['title', 'body']) $(k).onfocus = e => { field = e.target; };
+  $('mark').onclick = () => {
+    const { selectionStart: a, selectionEnd: b, value: v } = field;
+    const word = v.slice(a, b).trim();
+    if (!word || /[*\n]/.test(word)) return say('제목이나 내용에서 강조할 글을 한 줄 안에서 먼저 선택하세요.');
+    change(() => { card()[field.id] = v.slice(0, a) + v.slice(a, b).replace(word, () => `*${word}*`) + v.slice(b); });
+  };
   $('handle').oninput = e => change(() => { state.handle = e.target.value; }, 'handle');
-
-  $('photo').onchange = async e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const target = card(), url = URL.createObjectURL(file);
-    try {
-      const img = new Image(); img.src = url; await img.decode();
-      const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-      c.width = img.width * k; c.height = img.height * k;
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      const data = c.toDataURL('image/jpeg', 0.82);
-      change(() => { target.photo = data; });
-    } catch (err) { say('이 파일은 사진으로 열 수 없어요. JPG나 PNG를 골라 주세요.'); }
-    URL.revokeObjectURL(url);
-  };
+  $('custom').oninput = e => change(() => { state.custom = e.target.value; state.palette = 'custom'; }, 'custom');
+  $('photo').onchange = e => { if (e.target.files[0]) setPhoto(e.target.files[0]); e.target.value = ''; };
   $('photo-off').onclick = () => change(() => { delete card().photo; });
+  document.querySelectorAll('[data-pos]').forEach(b => { b.onclick = () => change(() => { card().photoPos = b.dataset.pos; }); });
 
-  $('undo').onclick = () => {
-    state = JSON.parse(history.pop()); lastEdit = '';
-    save(); say('되돌렸어요.'); fillForm(); draw();
-  };
+  $('undo').onclick = () => travel(past, future, '되돌렸어요.');
+  $('redo').onclick = () => travel(future, past, '다시 했어요.');
   $('prev').onclick = () => go(state.at - 1);
   $('next').onclick = () => go(state.at + 1);
-  const move = d => change(() => {
-    const [c] = state.cards.splice(state.at, 1);
-    state.at += d; state.cards.splice(state.at, 0, c);
-  });
-  $('left').onclick = () => move(-1);
-  $('right').onclick = () => move(1);
+  $('left').onclick = () => move(state.at, state.at - 1);
+  $('right').onclick = () => move(state.at, state.at + 1);
   $('copy').onclick = () => change(() => { state.cards.splice(state.at + 1, 0, { ...card() }); state.at++; });
-  $('remove').onclick = () => change(() => {
-    state.cards.splice(state.at, 1); state.at = Math.min(state.at, state.cards.length - 1);
+  $('add').onclick = () => change(() => {
+    state.cards.splice(state.at + 1, 0, { kind: 'body', title: '새 카드 제목', body: '여기에 내용을 적으세요.' }); state.at++;
   });
+  $('remove').onclick = () => {
+    change(() => { state.cards.splice(state.at, 1); state.at = Math.min(state.at, state.cards.length - 1); });
+    say('카드를 지웠어요. 되돌리기로 복구할 수 있어요.');
+  };
+  $('save-png').onclick = () => saveOne('image/png', 'png');
+  $('save-jpg').onclick = () => saveOne('image/jpeg', 'jpg');
+  $('save-all').onclick = () => exporting(async () => {
+    const c = el('canvas'), files = [];
+    for (let i = 0; i < state.cards.length; i++) {
+      await paint(c, i);
+      files.push({ name: fileName(i, 'png'), data: new Uint8Array(await (await toBlob(c, 'image/png')).arrayBuffer()) });
+    }
+    download(new Blob([makeZip(files)], { type: 'application/zip' }), 'cardnews.zip');
+  }, `전체 카드를 ZIP으로 저장했어요.`);
+
+  const swipe = $('swipe');
+  const phoneAt = () => Math.round(swipe.scrollLeft / swipe.clientWidth);
+  swipe.onscroll = () => { $('phone-at').textContent = `${phoneAt() + 1} / ${state.cards.length}`; };
+  swipe.onkeydown = e => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (d) { e.preventDefault(); e.stopPropagation(); swipe.scrollTo({ left: (phoneAt() + d) * swipe.clientWidth, behavior: 'smooth' }); }
+  };
+  $('phone').onclick = async () => {
+    $('phone-name').textContent = state.handle;
+    const list = state.cards.map(() => el('canvas'));
+    for (let i = 0; i < list.length; i++) await paint(list[i], i);
+    swipe.replaceChildren(...list);
+    $('phone-view').showModal();
+    swipe.scrollLeft = state.at * swipe.clientWidth;
+    swipe.onscroll(); swipe.focus();
+  };
+  $('phone-close').onclick = () => $('phone-view').close();
+  $('phone-view').onclick = e => { if (e.target === $('phone-view')) $('phone-view').close(); };
+
   addEventListener('keydown', e => {
-    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if ($('editor').hidden || $('phone-view').open || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      return e.shiftKey ? $('redo').click() : $('undo').click();
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'ArrowLeft') go(state.at - 1);
     if (e.key === 'ArrowRight') go(state.at + 1);
   });
 
-  $('save-one').onclick = () => exporting(async () => {
-    const c = document.createElement('canvas'), i = state.at;
-    await paint(c, i);
-    download(await toBlob(c), fileName(i));
-  }, 'PNG 한 장을 저장했어요.');
-  $('save-all').onclick = () => exporting(async () => {
-    const c = document.createElement('canvas'), files = [];
-    for (let i = 0; i < state.cards.length; i++) {
-      await paint(c, i);
-      files.push({ name: fileName(i), data: new Uint8Array(await (await toBlob(c)).arrayBuffer()) });
-    }
-    download(new Blob([makeZip(files)], { type: 'application/zip' }), 'cardnews.zip');
-  }, '전체 카드를 ZIP으로 저장했어요.');
-
+  tab('text');
   fillForm();
-  draw();
+  show(state.cards.length ? 'editor' : 'start');
 })();

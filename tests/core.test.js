@@ -2,11 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { parse } = require('../src/parse.js');
 const { makeZip, crc32 } = require('../src/zip.js');
-const { wrap } = require('../src/render.js');
+const { wrap, emphasis, customPalette, contrast } = require('../src/render.js');
 const S = require('../style.config.js');
 
 test('예시 글이 종류별 카드가 된다', () => {
-  assert.deepEqual(parse(S.sample, S.closing).map(c => c.kind), ['cover', 'body', 'list', 'quote', 'closing']);
+  assert.deepEqual(parse(S.topics[0].text, S.closing).map(c => c.kind), ['cover', 'body', 'list', 'quote', 'closing']);
 });
 test('목록 기호를 떼고 항목을 나눈다', () => {
   const [, c] = parse('표지\n\n순서\n- 하나\n2. 둘');
@@ -31,4 +31,22 @@ test('CRC32와 ZIP 구조', () => {
 });
 test('설정의 기본값이 실제로 있다', () => {
   assert.ok(S.palettes[S.defaultPalette] && S.fonts[S.defaultFont]);
+});
+test('이름표를 떼어 낸다', () => {
+  const [c] = parse('[공지] 쉽니다\n내일 만나요');
+  assert.deepEqual([c.label, c.title, c.body], ['공지', '쉽니다', '내일 만나요']);
+});
+test('별표로 감싼 글만 강조한다', () => {
+  assert.deepEqual(emphasis('가 *나 다* 라'), { text: '가 나 다 라', marks: [false, true, true, false] });
+  assert.equal(emphasis('별 * 하나').text, '별 * 하나');
+});
+test('어떤 색을 골라도 글자가 읽힌다', () => {
+  for (const c of ['#000000', '#ffffff', '#777777', '#ffe600', '#1f5bff', '#e5341f', '#00a05a']) {
+    const p = customPalette(c);
+    assert.ok(contrast(p.bg, p.ink) >= 4.5, c);
+    assert.ok(contrast(p.stage, '#ffffff') >= 4.5, c);
+  }
+});
+test('예시 주제의 색이 모두 있다', () => {
+  for (const t of S.topics) assert.ok(S.palettes[t.palette] && parse(t.text).length >= 3, t.name);
 });

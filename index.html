@@ -11,59 +11,102 @@
 <body>
 <header>
   <h1 id="app-name"></h1>
-  <p id="tagline"></p>
-  <button id="undo" disabled>되돌리기</button>
-  <button id="save-one">이 장만 저장</button>
-  <button id="save-all" class="main">전체 저장</button>
+  <nav id="bar" aria-label="작업">
+    <button id="new">새로 만들기</button>
+    <button id="undo">되돌리기</button>
+    <button id="redo">다시 하기</button>
+    <button id="phone">휴대폰으로 보기</button>
+    <button id="save-all" class="main">전체 저장</button>
+  </nav>
+  <button id="resume" hidden>만들던 카드로 돌아가기</button>
 </header>
-<main>
-  <section class="write" aria-label="글과 카드 내용">
-    <details id="source-box" open>
-      <summary>글로 한 번에 만들기</summary>
-      <label for="source">빈 줄마다 새 카드가 됩니다. 목록은 <b>-</b>, 인용은 <b>&gt;</b>로 시작하세요.</label>
-      <textarea id="source" rows="11"></textarea>
-      <label class="check"><input type="checkbox" id="add-closing" checked> 마무리 카드 붙이기</label>
-      <button id="make" class="main">카드로 만들기</button>
-    </details>
-    <form id="card-form">
-      <h2 id="card-heading"></h2>
-      <label for="kind">카드 종류</label>
-      <select id="kind">
-        <option value="cover">표지</option><option value="body">본문</option><option value="list">목록</option>
-        <option value="quote">인용</option><option value="closing">마무리</option>
-      </select>
-      <label for="title">제목</label>
-      <textarea id="title" rows="2"></textarea>
-      <label for="body" id="body-label">내용</label>
-      <textarea id="body" rows="5"></textarea>
-      <label for="photo">배경 사진</label>
-      <div class="row"><input type="file" id="photo" accept="image/*"><button type="button" id="photo-off">사진 빼기</button></div>
-    </form>
-  </section>
+
+<section id="start" hidden>
+  <form id="start-form">
+    <h2>쓰고 싶은 글을 붙여 넣으세요</h2>
+    <label for="source">빈 줄마다 카드가 한 장씩 나뉘어요.</label>
+    <textarea id="source" rows="12" placeholder="첫 줄은 표지 제목이 돼요&#10;&#10;두 번째 카드 제목&#10;여기에 설명을 적어요&#10;&#10;세 번째 카드 제목&#10;- 줄 앞에 -를 붙이면 목록&#10;- *별표*로 감싸면 강조"></textarea>
+    <p id="count" role="status"></p>
+    <label class="check"><input type="checkbox" id="add-closing" checked> 마무리 카드 붙이기</label>
+    <button class="main">내 글로 만들기</button>
+  </form>
+  <div>
+    <h2>예시에서 시작해도 좋아요</h2>
+    <div id="topics"></div>
+  </div>
+</section>
+
+<main id="editor" hidden>
+  <aside aria-label="카드 목록">
+    <div id="strip"></div>
+    <button id="add">카드 추가</button>
+  </aside>
 
   <section class="stage" aria-label="미리보기">
-    <div class="view"><canvas id="preview" role="img"></canvas></div>
+    <div class="view">
+      <button id="prev" class="turn" aria-label="이전 카드">‹</button>
+      <div id="card"><canvas id="preview" role="img"></canvas><div id="hot"></div></div>
+      <button id="next" class="turn" aria-label="다음 카드">›</button>
+    </div>
     <p id="notice" role="status"></p>
     <div class="row tools">
-      <button id="prev" aria-label="이전 카드">이전</button>
-      <button id="left">앞으로 옮기기</button>
-      <button id="right">뒤로 옮기기</button>
+      <button id="left">앞으로</button>
+      <button id="right">뒤로</button>
       <button id="copy">복제</button>
       <button id="remove">삭제</button>
-      <button id="next" aria-label="다음 카드">다음</button>
+      <button id="save-png">이 장 PNG</button>
+      <button id="save-jpg">이 장 JPG</button>
     </div>
-    <div id="strip" aria-label="카드 목록"></div>
   </section>
 
-  <section class="style" aria-label="스타일">
-    <h2>내 스타일</h2>
-    <fieldset><legend>색</legend><div id="palettes"></div></fieldset>
-    <fieldset><legend>글꼴</legend><div id="fonts"></div></fieldset>
-    <fieldset><legend>크기</legend><div id="ratios"></div></fieldset>
-    <label for="handle">계정 이름</label>
-    <input id="handle" maxlength="40" autocomplete="off">
+  <section class="panel" aria-label="고치기">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-text" aria-controls="pane-text">이 카드</button>
+      <button role="tab" id="tab-look" aria-controls="pane-look">전체 모양</button>
+    </div>
+    <form id="pane-text" role="tabpanel" aria-labelledby="tab-text">
+      <fieldset><legend>카드 종류</legend><div id="kinds"></div></fieldset>
+      <label for="label">작은 이름표</label>
+      <input id="label" maxlength="20" autocomplete="off">
+      <label for="title">제목</label>
+      <textarea id="title" rows="3"></textarea>
+      <label for="body" id="body-label">내용</label>
+      <textarea id="body" rows="5"></textarea>
+      <button type="button" id="mark">선택한 글 강조</button>
+      <fieldset><legend>사진</legend>
+        <div id="drop">
+          <label for="photo" class="pick">사진 고르기</label>
+          <input type="file" id="photo" accept="image/*">
+          <span>카드 위로 끌어다 놓아도 돼요</span>
+        </div>
+        <div id="photo-tools" class="three">
+          <button type="button" data-pos="full">배경 전체</button>
+          <button type="button" data-pos="top">위쪽 절반</button>
+          <button type="button" id="photo-off">빼기</button>
+        </div>
+      </fieldset>
+    </form>
+    <div id="pane-look" role="tabpanel" aria-labelledby="tab-look">
+      <fieldset><legend>디자인</legend><div id="designs" class="three"></div></fieldset>
+      <fieldset><legend>색</legend><div id="palettes"></div>
+        <label class="own" for="custom">내 색 직접 고르기 <input type="color" id="custom"></label>
+      </fieldset>
+      <fieldset><legend>글꼴</legend><div id="fonts"></div></fieldset>
+      <fieldset><legend>크기</legend><div id="ratios" class="three"></div></fieldset>
+      <label for="handle">계정 이름</label>
+      <input id="handle" maxlength="40" autocomplete="off">
+    </div>
   </section>
 </main>
+
+<dialog id="phone-view" aria-label="휴대폰 미리보기">
+  <div class="phone">
+    <p id="phone-name"></p>
+    <div id="swipe" tabindex="0"></div>
+    <p id="phone-at" role="status"></p>
+  </div>
+  <button id="phone-close" class="main">닫기</button>
+</dialog>
 <script src="style.config.js"></script>
 <script src="src/parse.js"></script>
 <script src="src/zip.js"></script>
