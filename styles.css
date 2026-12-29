@@ -57,7 +57,7 @@ aside{display:flex;flex-direction:column;gap:12px;padding:16px 14px;overflow:hid
 fieldset{border:0;padding:0;margin:0 0 20px}
 legend{padding:0;margin-bottom:8px;font-weight:500}
 fieldset>div{display:grid;gap:6px}
-#palettes{grid-template-columns:1fr 1fr}
+#palettes{grid-template-columns:repeat(3,minmax(0,1fr))}
 .three{grid-template-columns:repeat(3,minmax(0,1fr))}
 #kinds{grid-template-columns:repeat(5,minmax(0,1fr))}
 fieldset button{padding:8px 4px;border-color:#c9c1c4}

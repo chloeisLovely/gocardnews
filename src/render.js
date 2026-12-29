@@ -5,7 +5,7 @@
     '4:5': { name: '피드', w: 1080, h: 1350 },
     '9:16': { name: '스토리', w: 1080, h: 1920 }
   };
-  const DESIGNS = { fold: { name: '접은 종이' }, index: { name: '색인 탭' }, frame: { name: '액자' } };
+  const DESIGNS = typeof module !== 'undefined' ? require('./designs.js') : root.DESIGNS;
 
   /* ---------- 색 ---------- */
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -111,72 +111,52 @@
     ctx.restore();
   }
 
+  function marker(ctx, kind, color, x, y) {
+    if (kind !== 'check') { ctx.fillStyle = color; ctx.fillRect(x, y - 12, 24, 24); return; }
+    ctx.strokeStyle = color; ctx.lineWidth = 5;
+    ctx.strokeRect(x, y - 20, 40, 40);
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(x + 8, y); ctx.lineTo(x + 18, y + 11); ctx.lineTo(x + 42, y - 22); ctx.stroke();
+  }
+
   /* hide: 카드 위에서 고치는 중이라 그리지 않을 항목.
      반환값 over: 글이 넘치면 true, regions: 글이 놓인 자리 */
   function renderCard(canvas, card, o) {
     const { index, total, palette, font, ratio, handle, image, hide } = o;
-    const design = DESIGNS[o.design] ? o.design : 'fold';
+    const design = DESIGNS[o.design] || DESIGNS.fold;
     const { w: W, h: H } = RATIOS[ratio];
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
     let { bg, ink, accent } = palette;
     if (card.kind === 'closing') [bg, ink] = [ink, bg];
-    const half = image && card.photoPos === 'top', full = image && !half;
+    const half = !!image && card.photoPos === 'top', full = !!image && !half;
     if (full) { ink = '#FFFFFF'; accent = '#FFFFFF'; }
 
-    const center = design === 'frame';
-    const L = center ? 120 : 92, R = design === 'index' ? 170 : L, inner = W - L - R;
-    const x = center ? W / 2 : L;
-    const tall = ratio === '9:16';
-    const photoH = Math.round(H * (ratio === '1:1' ? 0.36 : 0.44));
-    const top = half ? photoH + 64 : tall ? 250 : 120, bottom = H - (tall ? 340 : 210);
+    // 디자인에 넘기는 정보
+    const e = {
+      W, H, index, total, palette, font, handle, bg, ink, accent, half, full, tall: ratio === '9:16',
+      photoY: design.head || 0, photoH: Math.round(H * (ratio === '1:1' ? 0.32 : 0.4)),
+      onAccent: contrast(palette.accent, '#000000') > contrast(palette.accent, '#ffffff') ? '#000000' : '#ffffff'
+    };
+    if (design.colors) Object.assign(e, design.colors(e));
+    const l = design.layout(e), { L, R, top, bottom } = l;
+    const center = !!design.center, inner = W - L - R, x = center ? W / 2 : L;
 
-    ctx.fillStyle = bg;
+    ctx.fillStyle = e.outer || bg;
     ctx.fillRect(0, 0, W, H);
-    if (full) { cover(ctx, image, 0, 0, W, H); ctx.fillStyle = 'rgba(10,10,14,.56)'; ctx.fillRect(0, 0, W, H); }
-    if (half) cover(ctx, image, 0, 0, W, photoH);
-
-    /* 디자인별 장식. 모두 지금 몇 번째 장인지를 보여 줍니다. */
-    ctx.textBaseline = 'middle';
-    if (design === 'fold') {
-      const gap = 10, tick = (inner - gap * (total - 1)) / total;
-      ctx.fillStyle = ink;
-      for (let i = 0; i < total; i++) {
-        ctx.globalAlpha = i <= index ? 1 : 0.22;
-        ctx.fillRect(L + i * (tick + gap), bottom + 44, tick, 8);
-      }
-      ctx.globalAlpha = 1;
-      if (index < total - 1) {
-        const f = 142;
-        ctx.fillStyle = palette.accent;
-        ctx.beginPath(); ctx.moveTo(W, H - f); ctx.lineTo(W, H); ctx.lineTo(W - f, H); ctx.fill();
-        ctx.fillStyle = palette.ink;
-        ctx.beginPath(); ctx.moveTo(W, H - f); ctx.lineTo(W - f, H - f); ctx.lineTo(W - f, H); ctx.fill();
-      }
-    } else if (design === 'index') {
-      const h = H / total;
-      for (let i = 0; i < total; i++) {
-        const on = i === index, w = on ? 104 : 52;
-        ctx.fillStyle = on ? palette.accent : ink;
-        ctx.globalAlpha = on ? 1 : 0.13;
-        ctx.fillRect(W - w, i * h + 4, w, h - 8);
-        ctx.globalAlpha = 1;
-        if (on) {
-          ctx.fillStyle = contrast(palette.accent, '#000000') > contrast(palette.accent, '#ffffff') ? '#000000' : '#ffffff';
-          ctx.font = `700 44px "${font.body}", sans-serif`;
-          ctx.textAlign = 'center'; ctx.fillText(i + 1, W - w / 2, i * h + h / 2); ctx.textAlign = 'left';
-        }
-      }
-    } else {
-      ctx.strokeStyle = full ? '#FFFFFF' : palette.accent;
-      ctx.lineWidth = 22;
-      ctx.strokeRect(35, 35, W - 70, H - 70);
-    }
+    if (full) { cover(ctx, image, 0, 0, W, H); ctx.fillStyle = `rgba(10,10,14,${design.panel ? 0.2 : 0.56})`; ctx.fillRect(0, 0, W, H); }
+    if (half) cover(ctx, image, 0, e.photoY, W, e.photoH);
+    design.draw(ctx, { ...e, ink }, l);
+    const footInk = design.panel && !e.outer ? ink : e.ink; // 계정 이름이 판 밖에 있으면 바깥 글자색
+    ink = e.ink;
+    // 강조색이 글 뒤 색과 너무 비슷하면 글자색으로 대신합니다.
+    const under = full ? '#333333' : design.panel ? e.sheet : bg;
+    if (contrast(accent, under) < 1.4) accent = ink;
 
     const T = { family: font.title, weight: font.titleWeight, maxW: inner };
     const B = { family: font.body, weight: 400, maxW: inner };
     const paint = { ink, mark: accent, center };
-    const back = full ? 'rgba(10,10,14,.82)' : bg; // 고치는 동안 글 뒤에 까는 색
+    const back = full ? 'rgba(10,10,14,.82)' : under; // 고치는 동안 글 뒤에 까는 색
     const regions = [];
     let over = false;
     const put = (key, b, y) => {
@@ -222,7 +202,7 @@
         if (need() > bottom - y) over = true;
         if (items.length) regions.push({ key: 'body', x: L + indent, y, w: inner - indent, h: need(), size, lh: 1.35 + (1.1 * items.length) / Math.max(1, r.reduce((s, v) => s + v.lines.length, 0)), weight: 500, family: font.body, ink, back, center });
         if (hide !== 'body') for (const v of r) {
-          if (!center) { ctx.fillStyle = accent; ctx.fillRect(L, y + pad() / 2 + v.step / 2 - 12, 24, 24); }
+          if (!center) marker(ctx, design.marker, accent, L, y + pad() / 2 + v.step / 2);
           y = write(ctx, v, center ? x : L + indent, y + pad() / 2, paint) + pad() / 2;
           ctx.fillStyle = ink; ctx.globalAlpha = 0.22; ctx.fillRect(L, y, inner, 3); ctx.globalAlpha = 1;
         }
@@ -231,13 +211,19 @@
       }
     }
 
-    ctx.fillStyle = ink;
-    ctx.font = `500 32px "${font.body}", sans-serif`;
-    if (center) {
-      ctx.textAlign = 'center';
-      ctx.fillText([handle, `${index + 1}/${total}`].filter(Boolean).join('   '), x, bottom + 84, inner);
+    if (l.foot) {
+      ctx.fillStyle = footInk;
+      ctx.font = `500 32px "${font.body}", sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = center ? 'center' : 'left';
+      if (center) ctx.fillText([handle, `${index + 1}/${total}`].filter(Boolean).join('   '), x, l.foot, inner);
+      else {
+        ctx.fillText(handle || '', L, l.foot, inner - 130);
+        ctx.textAlign = 'right';
+        if (l.page) ctx.fillText(`${index + 1}/${total}`, W - R, l.foot);
+      }
       ctx.textAlign = 'left';
-    } else ctx.fillText(handle || '', L, bottom + (design === 'fold' ? 112 : 100), inner - 100);
+    }
     return { over, regions };
   }
 

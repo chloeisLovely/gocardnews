@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { parse } = require('../src/parse.js');
 const { makeZip, crc32 } = require('../src/zip.js');
-const { wrap, emphasis, customPalette, contrast } = require('../src/render.js');
+const { wrap, emphasis, customPalette, contrast, DESIGNS } = require('../src/render.js');
 const S = require('../style.config.js');
 
 test('예시 글이 종류별 카드가 된다', () => {
@@ -49,4 +49,13 @@ test('어떤 색을 골라도 글자가 읽힌다', () => {
 });
 test('예시 주제의 색이 모두 있다', () => {
   for (const t of S.topics) assert.ok(S.palettes[t.palette] && parse(t.text).length >= 3, t.name);
+});
+test('디자인과 색 묶음이 12가지씩이고 글자가 읽힌다', () => {
+  assert.equal(Object.keys(DESIGNS).length, 12);
+  assert.equal(Object.keys(S.palettes).length, 12);
+  for (const p of Object.values(S.palettes)) {
+    assert.ok(contrast(p.bg, p.ink) >= 4.5, p.name);
+    assert.ok(contrast(p.stage, '#ffffff') >= 4.5, p.name);
+  }
+  for (const t of S.topics) assert.ok(DESIGNS[t.design], t.name);
 });

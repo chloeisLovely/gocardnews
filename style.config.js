@@ -16,7 +16,13 @@
       citrus: { name: '귤껍질',  bg: '#FF8A3D', ink: '#2B1206', accent: '#FFF0B8', stage: '#8A3507' },
       pine:   { name: '솔숲',    bg: '#0F4A3C', ink: '#F1F7E4', accent: '#FFB59E', stage: '#0A3329' },
       paper:  { name: '흰 종이', bg: '#FFFFFF', ink: '#141414', accent: '#1F5BFF', stage: '#2B2F3A' },
-      night:  { name: '밤',      bg: '#1B1B1F', ink: '#FFFFFF', accent: '#FF9DB8', stage: '#38383F' }
+      night:  { name: '밤',      bg: '#1B1B1F', ink: '#FFFFFF', accent: '#FF9DB8', stage: '#38383F' },
+      lemon:  { name: '레몬',    bg: '#FFE14D', ink: '#2A2300', accent: '#E0452B', stage: '#6B5A00' },
+      lilac:  { name: '라일락',  bg: '#D9CCFF', ink: '#2A1760', accent: '#F0532D', stage: '#4B3494' },
+      mint:   { name: '박하',    bg: '#B5F0DA', ink: '#07382C', accent: '#D6336C', stage: '#14604C' },
+      brick:  { name: '벽돌',    bg: '#B5341C', ink: '#FFF1E3', accent: '#FFD166', stage: '#6E1C0D' },
+      denim:  { name: '청바지',  bg: '#24498F', ink: '#F3F6FF', accent: '#FFD84A', stage: '#152C5A' },
+      stone:  { name: '조약돌',  bg: '#D8D5CE', ink: '#26231F', accent: '#0B7A75', stage: '#4A463F' }
     },
 
     // Google Fonts 이름. 새 글꼴을 넣으면 index.html의 글꼴 주소에도 추가하세요.
@@ -43,7 +49,7 @@
 - 내일 쓸 것만 꺼내 두기
 
 > 다 치우려 하지 말고, 내일 아침의 나를 위해 *한 칸만* 비워 두세요.` },
-      { name: '가게 공지', palette: 'citrus', design: 'frame', text: `[안내] 이번 주 *목요일은* 쉬어 갑니다
+      { name: '가게 공지', palette: 'citrus', design: 'talk', text: `[안내] 이번 주 *목요일은* 쉬어 갑니다
 금요일 아침에 다시 만나요
 
 쉬는 동안에는
@@ -53,7 +59,7 @@
 
 왜 쉬나요?
 오래된 바닥을 고칩니다. 돌아오시는 날에는 *덜 미끄럽고 더 밝은* 가게로 맞이할게요.` },
-      { name: '모임 모집', palette: 'sky', design: 'index', text: `[모집] 토요일 아침, *같이 걷는* 사람들
+      { name: '모임 모집', palette: 'sky', design: 'side', text: `[모집] 토요일 아침, *같이 걷는* 사람들
 천천히 5km, 말은 해도 되고 안 해도 돼요
 
 이런 분을 기다려요
@@ -63,7 +69,7 @@
 
 준비물은 두 가지
 편한 신발과 물 한 병이면 충분해요. 비가 오면 *다음 주로* 미룹니다.` },
-      { name: '제품 소개', palette: 'pine', design: 'fold', text: `[새로 나왔어요] 가방 속에서 *새지 않는* 도시락통
+      { name: '제품 소개', palette: 'pine', design: 'window', text: `[새로 나왔어요] 가방 속에서 *새지 않는* 도시락통
 국물 반찬도 걱정 없이
 
 세 군데를 바꿨어요
@@ -72,7 +78,7 @@
 - 칸막이는 따로 빼서 세척
 
 > 뒤집어 들고 뛰어도 *가방은 그대로*였으면 했어요.` },
-      { name: '책 기록', palette: 'paper', design: 'index', text: `[읽은 것] 한 달에 한 권, *끝까지 읽는* 방법
+      { name: '책 기록', palette: 'lilac', design: 'paper', text: `[읽은 것] 한 달에 한 권, *끝까지 읽는* 방법
 속도보다 자리를 정하기
 
 책을 펼치는 곳을 정해요
@@ -82,7 +88,7 @@
 - 기억하고 싶은 장면
 - 동의하지 않는 부분
 - 누구에게 권할지` },
-      { name: '일의 요령', palette: 'night', design: 'frame', text: `[일의 요령] 회의가 *30분 안에* 끝나는 준비
+      { name: '일의 요령', palette: 'lemon', design: 'check', text: `[일의 요령] 회의가 *30분 안에* 끝나는 준비
 시작 전에 정할 것 세 가지
 
 먼저 적어 두세요

@@ -124,6 +124,7 @@
       b.setAttribute('aria-current', i === state.at);
       shrink(b.firstChild, 220);
     }
+    if ($('pane-look').hidden) return; // 디자인 미리보기는 보일 때만 그립니다.
     for (const b of $('designs').children) {
       await paint(big, state.at, state, { design: b.dataset.value });
       if (id !== drawId) return;
@@ -333,7 +334,7 @@
   $('new').onclick = () => show('start');
   $('resume').onclick = () => show('editor');
   $('tab-text').onclick = () => tab('text');
-  $('tab-look').onclick = () => tab('look');
+  $('tab-look').onclick = () => { tab('look'); draw(); };
 
   let field = $('title');
   $('pane-text').onsubmit = e => e.preventDefault();
