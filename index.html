@@ -5,38 +5,78 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>한장한장 카드뉴스</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Batang:wght@400;700&family=Hahmlet:wght@400;500;700&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Batang:wght@400;700&family=Hahmlet:wght@400;500;700&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Do+Hyeon&family=Jua&family=Nanum+Gothic+Coding:wght@400;700&family=Nanum+Pen+Script&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header>
-  <h1 id="app-name"></h1>
-  <nav id="bar" aria-label="작업">
-    <button id="new">새로 만들기</button>
-    <button id="undo">되돌리기</button>
-    <button id="redo">다시 하기</button>
-    <button id="phone">휴대폰으로 보기</button>
-    <button id="save-all" class="main">전체 저장</button>
-  </nav>
-  <button id="resume" hidden>만들던 카드로 돌아가기</button>
-</header>
+<div id="home" hidden>
+  <section class="hero">
+    <header class="top"><strong class="logo"></strong><button id="resume" class="quiet" hidden>만들던 카드 이어서 하기</button></header>
+    <div class="pitch">
+      <h1 id="hero-title"></h1>
+      <div>
+        <p id="hero-body"></p>
+        <div class="row"><button id="to-start" class="solid">내 글로 만들기</button><button id="to-demo" class="quiet">만드는 장면 보기</button></div>
+      </div>
+    </div>
+    <div id="ring" tabindex="0" role="group" aria-label="디자인 12종. 좌우 화살표로 돌려 보세요"></div>
+    <div class="ring-foot">
+      <button id="ring-prev" class="quiet" aria-label="왼쪽으로 돌리기">←</button>
+      <p id="ring-name" aria-live="polite"></p>
+      <button id="ring-next" class="quiet" aria-label="오른쪽으로 돌리기">→</button>
+    </div>
+  </section>
+  <section id="start">
+    <form id="start-form">
+      <h2>글을 붙여 넣으면 바로 나뉘어요</h2>
+      <label for="source">빈 줄마다 카드가 한 장씩 생겨요.</label>
+      <textarea id="source" rows="11" placeholder="첫 줄은 표지 제목이 돼요&#10;&#10;두 번째 카드 제목&#10;여기에 설명을 적어요&#10;&#10;세 번째 카드 제목&#10;- 줄 앞에 -를 붙이면 목록&#10;- *별표*로 감싸면 강조"></textarea>
+      <div id="split" aria-hidden="true"></div>
+      <p id="count" role="status"></p>
+      <label class="check"><input type="checkbox" id="add-closing" checked> 마무리 카드 붙이기</label>
+      <p id="look-name"></p>
+      <button class="solid">카드로 만들기</button>
+    </form>
+    <div>
+      <h2>주제를 골라 시작해도 좋아요</h2>
+      <div id="topics"></div>
+    </div>
+  </section>
+</div>
 
-<section id="start" hidden>
-  <form id="start-form">
-    <h2>쓰고 싶은 글을 붙여 넣으세요</h2>
-    <label for="source">빈 줄마다 카드가 한 장씩 나뉘어요.</label>
-    <textarea id="source" rows="12" placeholder="첫 줄은 표지 제목이 돼요&#10;&#10;두 번째 카드 제목&#10;여기에 설명을 적어요&#10;&#10;세 번째 카드 제목&#10;- 줄 앞에 -를 붙이면 목록&#10;- *별표*로 감싸면 강조"></textarea>
-    <p id="count" role="status"></p>
-    <label class="check"><input type="checkbox" id="add-closing" checked> 마무리 카드 붙이기</label>
-    <button class="main">내 글로 만들기</button>
-  </form>
-  <div>
-    <h2>예시에서 시작해도 좋아요</h2>
-    <div id="topics"></div>
+<section id="demo" hidden aria-label="만드는 장면">
+  <div class="script">
+    <strong class="logo"></strong>
+    <ol class="steps"></ol>
+    <div class="say"><p class="now" aria-live="polite"></p><p class="hint"></p></div>
+    <div class="cue">
+      <button class="go solid"></button>
+      <button class="pause quiet"></button>
+      <button class="again quiet" hidden>처음부터 다시 보기</button>
+      <button id="demo-exit" class="quiet">나가기</button>
+    </div>
   </div>
+  <div class="scene"><div class="scene-tools"></div></div>
+</section>
+
+<section id="making" hidden aria-label="카드를 조립하는 중">
+  <canvas id="making-card"></canvas>
+  <div id="making-row"></div>
+  <p id="making-text" role="status"></p>
+  <button id="making-skip" class="quiet">바로 보기</button>
 </section>
 
 <main id="editor" hidden>
+  <header>
+    <button id="new" class="logo" title="첫 화면으로"></button>
+    <nav id="bar" aria-label="작업">
+      <button id="undo" aria-label="되돌리기"><svg viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a6 6 0 0 1 0 12h-3" transform="translate(0 -2)"/></svg></button>
+      <button id="redo" aria-label="다시 하기"><svg viewBox="0 0 24 24"><path d="m15 6 5 5-5 5M20 11H10a6 6 0 0 0 0 12h3" transform="translate(0 -2)"/></svg></button>
+      <button id="gather">모아 보기</button>
+      <button id="phone">휴대폰으로 보기</button>
+      <button id="save-all" class="main">전체 저장</button>
+    </nav>
+  </header>
   <aside aria-label="카드 목록">
     <div id="strip"></div>
     <button id="add">카드 추가</button>
@@ -81,7 +121,7 @@
         </div>
         <div id="photo-tools" class="three">
           <button type="button" data-pos="full">배경 전체</button>
-          <button type="button" data-pos="top">위쪽 절반</button>
+          <button type="button" data-pos="top">디자인에 맞게</button>
           <button type="button" id="photo-off">빼기</button>
         </div>
       </fieldset>
@@ -99,6 +139,10 @@
   </section>
 </main>
 
+<dialog id="gather-view" aria-label="모아 보기">
+  <div id="gather-grid"></div>
+  <button id="gather-close" class="main">닫기</button>
+</dialog>
 <dialog id="phone-view" aria-label="휴대폰 미리보기">
   <div class="phone">
     <p id="phone-name"></p>
@@ -112,6 +156,8 @@
 <script src="src/zip.js"></script>
 <script src="src/designs.js"></script>
 <script src="src/render.js"></script>
+<script src="src/ring.js"></script>
+<script src="src/demo.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

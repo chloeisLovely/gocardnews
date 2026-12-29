@@ -58,4 +58,5 @@ test('디자인과 색 묶음이 12가지씩이고 글자가 읽힌다', () => {
     assert.ok(contrast(p.stage, '#ffffff') >= 4.5, p.name);
   }
   for (const t of S.topics) assert.ok(DESIGNS[t.design], t.name);
+  for (const d of Object.values(DESIGNS)) assert.ok(d.name && d.type.title && d.type.body && d.draw);
 });

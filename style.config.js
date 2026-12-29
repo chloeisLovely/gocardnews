@@ -5,7 +5,7 @@
     tagline: '글을 붙여 넣으면 카드뉴스가 됩니다',
     handle: '@my_account',
     defaultPalette: 'berry',
-    defaultFont: 'gothic',
+    defaultFont: 'auto',
     defaultRatio: '4:5',
     defaultDesign: 'fold',
 
@@ -27,6 +27,7 @@
 
     // Google Fonts 이름. 새 글꼴을 넣으면 index.html의 글꼴 주소에도 추가하세요.
     fonts: {
+      auto: { name: '디자인에 맞춤', auto: true },
       gothic: { name: '단정한 고딕', title: 'IBM Plex Sans KR', titleWeight: 700, body: 'IBM Plex Sans KR' },
       poster: { name: '굵은 포스터', title: 'Black Han Sans', titleWeight: 400, body: 'IBM Plex Sans KR' },
       myeongjo: { name: '또렷한 명조', title: 'Hahmlet', titleWeight: 700, body: 'Hahmlet' },
@@ -35,9 +36,29 @@
 
     closing: { title: '도움이 됐다면 저장해 두세요', body: '다음 이야기도 곧 올릴게요.' },
 
-// 시작 화면의 예시 주제. text는 README의 '글 쓰는 규칙'을 따릅니다.
+// 랜딩의 큰 제목과 설명
+    hero: { title: '쓰던 글 그대로,\n넘겨 보는 카드로', body: '글을 붙여 넣고, 옷을 고르고, 눌러서 고치면 끝.' },
+
+    // '만드는 장면'에 나오는 글
+    demo: `[퇴근길] 집까지 *12분만* 걸어 보기
+오늘은 한 정거장 먼저
+
+왜 하필 12분일까요?
+노래 세 곡이면 끝나는 거리예요. *운동이라고 부르지 않아도* 되니까 내일도 할 수 있어요.
+
+걷기 전에 챙길 것
+- 끈이 풀리지 않는 신발
+- 한쪽만 끼운 이어폰
+- 가벼운 가방
+
+길이 심심할 때
+간판 이름을 하나씩 읽어 보세요. 매일 지나던 길에 *모르던 가게*가 꼭 있어요.
+
+> 집에 늦게 도착한 게 아니라, *저녁을 먼저 시작한* 거예요.`,
+
+    // 시작 화면의 예시 주제. text는 README의 '글 쓰는 규칙'을 따릅니다.
     topics: [
-      { name: '생활 습관', palette: 'berry', design: 'fold', text: `[생활 습관] 하루 10분, *책상이 달라지는* 정리 습관
+      { name: '생활 습관', palette: 'berry', design: 'mosaic', text: `[생활 습관] 하루 10분, *책상이 달라지는* 정리 습관
 퇴근 전에 딱 한 번만
 
 왜 자꾸 어질러질까요?
@@ -49,7 +70,7 @@
 - 내일 쓸 것만 꺼내 두기
 
 > 다 치우려 하지 말고, 내일 아침의 나를 위해 *한 칸만* 비워 두세요.` },
-      { name: '가게 공지', palette: 'citrus', design: 'talk', text: `[안내] 이번 주 *목요일은* 쉬어 갑니다
+      { name: '가게 공지', palette: 'citrus', design: 'poster', text: `[안내] 이번 주 *목요일은* 쉬어 갑니다
 금요일 아침에 다시 만나요
 
 쉬는 동안에는
@@ -59,7 +80,7 @@
 
 왜 쉬나요?
 오래된 바닥을 고칩니다. 돌아오시는 날에는 *덜 미끄럽고 더 밝은* 가게로 맞이할게요.` },
-      { name: '모임 모집', palette: 'sky', design: 'side', text: `[모집] 토요일 아침, *같이 걷는* 사람들
+      { name: '모임 모집', palette: 'sky', design: 'vertical', text: `[모집] 토요일 아침, *같이 걷는* 사람들
 천천히 5km, 말은 해도 되고 안 해도 돼요
 
 이런 분을 기다려요
