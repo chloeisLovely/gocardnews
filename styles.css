@@ -33,7 +33,7 @@ label{display:block;margin:14px 0 6px;font-weight:500}
 #try input::placeholder{color:#6d6669}
 @keyframes rise{from{transform:translateY(40px);opacity:0}}
 .turntable{position:relative;flex:1;display:grid;margin:0 -50vw;animation:rise 1s .25s cubic-bezier(.2,.9,.3,1) both}
-#ring{--w:clamp(150px,min(29vh,52vw),380px);--r:calc(var(--w)*2.15);min-height:calc(var(--w)*1.25 + 44px);display:grid;place-items:center;perspective:1500px;cursor:grab;touch-action:pan-y;user-select:none}
+#ring{--w:clamp(150px,min(26vh,52vw),380px);--r:calc(var(--w)*2.15);min-height:calc(var(--w)*1.25 + 96px);display:grid;place-items:center;perspective:1500px;cursor:grab;touch-action:pan-y;user-select:none}
 #ring:active{cursor:grabbing}
 .drum{position:relative;width:var(--w);height:calc(var(--w)*1.25);transform-style:preserve-3d}
 .leaf{position:absolute;inset:0;min-height:0;padding:0;border:0;border-radius:16px;transform-style:preserve-3d;cursor:inherit}
