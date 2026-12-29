@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한장한장 카드뉴스</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Batang:wght@400;700&family=Hahmlet:wght@400;500;700&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1 id="app-name"></h1>
+  <p id="tagline"></p>
+  <button id="undo" disabled>되돌리기</button>
+  <button id="save-one">이 장만 저장</button>
+  <button id="save-all" class="main">전체 저장</button>
+</header>
+<main>
+  <section class="write" aria-label="글과 카드 내용">
+    <details id="source-box" open>
+      <summary>글로 한 번에 만들기</summary>
+      <label for="source">빈 줄마다 새 카드가 됩니다. 목록은 <b>-</b>, 인용은 <b>&gt;</b>로 시작하세요.</label>
+      <textarea id="source" rows="11"></textarea>
+      <label class="check"><input type="checkbox" id="add-closing" checked> 마무리 카드 붙이기</label>
+      <button id="make" class="main">카드로 만들기</button>
+    </details>
+    <form id="card-form">
+      <h2 id="card-heading"></h2>
+      <label for="kind">카드 종류</label>
+      <select id="kind">
+        <option value="cover">표지</option><option value="body">본문</option><option value="list">목록</option>
+        <option value="quote">인용</option><option value="closing">마무리</option>
+      </select>
+      <label for="title">제목</label>
+      <textarea id="title" rows="2"></textarea>
+      <label for="body" id="body-label">내용</label>
+      <textarea id="body" rows="5"></textarea>
+      <label for="photo">배경 사진</label>
+      <div class="row"><input type="file" id="photo" accept="image/*"><button type="button" id="photo-off">사진 빼기</button></div>
+    </form>
+  </section>
+
+  <section class="stage" aria-label="미리보기">
+    <div class="view"><canvas id="preview" role="img"></canvas></div>
+    <p id="notice" role="status"></p>
+    <div class="row tools">
+      <button id="prev" aria-label="이전 카드">이전</button>
+      <button id="left">앞으로 옮기기</button>
+      <button id="right">뒤로 옮기기</button>
+      <button id="copy">복제</button>
+      <button id="remove">삭제</button>
+      <button id="next" aria-label="다음 카드">다음</button>
+    </div>
+    <div id="strip" aria-label="카드 목록"></div>
+  </section>
+
+  <section class="style" aria-label="스타일">
+    <h2>내 스타일</h2>
+    <fieldset><legend>색</legend><div id="palettes"></div></fieldset>
+    <fieldset><legend>글꼴</legend><div id="fonts"></div></fieldset>
+    <fieldset><legend>크기</legend><div id="ratios"></div></fieldset>
+    <label for="handle">계정 이름</label>
+    <input id="handle" maxlength="40" autocomplete="off">
+  </section>
+</main>
+<script src="style.config.js"></script>
+<script src="src/parse.js"></script>
+<script src="src/zip.js"></script>
+<script src="src/render.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

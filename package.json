@@ -1,0 +1,11 @@
+{
+  "name": "gocardnews",
+  "version": "1.0.0",
+  "private": true,
+  "description": "글을 붙여 넣으면 카드뉴스 이미지로 만들어 주는 브라우저 편집기",
+  "scripts": {
+    "start": "npx --yes serve@14 .",
+    "test": "node --test",
+    "build": "node scripts/build-single.js"
+  }
+}
