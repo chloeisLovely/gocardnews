@@ -21,7 +21,7 @@
         k.word(k.handle, 92, bottom + 112, 32);
         if (k.index < k.total - 1) {
           k.poly(k.P.accent, [[W, H - f], [W, H], [W - f, H]]);
-          k.poly(k.P.ink, [[W, H - f], [W - f, H - f], [W - f, H]]);
+          k.poly(k.P.pop, [[W, H - f], [W - f, H - f], [W - f, H]]);
         }
       }
     },
@@ -60,7 +60,7 @@
         const { W, H, y0, y1 } = k, line = k.full ? '#FFFFFF' : k.accent;
         k.frame(line, 44, 44, W - 88, H - 88, 3); k.frame(line, 60, 60, W - 120, H - 120, 3);
         for (const [x, y] of [[60, 60], [W - 60, 60], [60, H - 60], [W - 60, H - 60]]) {
-          k.box(k.under, x - 22, y - 22, 44, 44); k.poly(line, [[x, y - 20], [x + 20, y], [x, y + 20], [x - 20, y]]);
+          if (!k.P.to) k.box(k.under, x - 22, y - 22, 44, 44); k.poly(line, [[x, y - 20], [x + 20, y], [x, y + 20], [x - 20, y]]);
         }
         let top = y0 + 170;
         if (k.half) {
@@ -110,8 +110,9 @@
         rest.forEach((b, i) => {
           const w = width(b) + pad * 2 + 4, h = b.height + pad * 1.4;
           if (!k.hidden('body') && i < Math.ceil(rest.length * part)) {
-            k.box(k.P.accent, W - 60 - w, y, w, h, [44, 44, 6, 44]);
-            k.write(b, W - 60 - w + pad, y + pad * 0.7, { ink: k.onAccent, mark: k.onAccent });
+            const c = k.hue(i);
+            k.box(c, W - 60 - w, y, w, h, [44, 44, 6, 44]);
+            k.write(b, W - 60 - w + pad, y + pad * 0.7, { ink: k.on(c), mark: k.on(c) });
           }
           y += h + gap;
         });
@@ -162,7 +163,7 @@
           const h = line * (k.H < 1200 ? 3.6 : 5), pw = Math.min(w, h * 1.4);
           k.tilt(-2.5, x + pw / 2, y + h / 2, () => {
             k.box('#FFFFFF', x, y + 20, pw, h - 30); k.photo(x + 16, y + 36, pw - 32, h - 62);
-            k.box(k.P.accent, x + pw / 2 - 90, y, 180, 44, 0, 0.75);
+            k.box(k.P.pop, x + pw / 2 - 90, y, 180, 44, 0, 0.85);
           });
           y = base + Math.ceil((h - line) / line) * line + 6;
         }
@@ -259,8 +260,8 @@
         for (let i = 0, d = y + 60; d < y + h - 66; i++) { const t = [6, 14, 4, 10, 20, 6][(i * 7 + k.index) % 6]; k.box(k.ink, cut + 128, d, 62, t); d += t + [8, 5, 12][i % 3]; }
         const tx = x + 48, tw = cut - x - 96;
         let top = y + 48;
-        k.box(k.P.accent, tx, top, tw, 70);
-        k.word(k.plain(k.card.label) || '입장권', tx + 22, top + 37, 40, { color: k.onAccent, max: tw - 40 });
+        k.box(k.P.pop, tx, top, tw, 70);
+        k.word(k.plain(k.card.label) || '입장권', tx + 22, top + 37, 40, { color: k.on(k.P.pop), max: tw - 40 });
         top += 104;
         if (k.half) { const p = h * 0.3; k.photo(tx, top, tw, p); top += p + 30; }
         k.flow({ x: tx, y: top, w: tw, h: y + h - 50 - top }, { size: 138, sub: 100, body: 48, lh: 1.14, v: 'bottom', noLabel: true, list: { mark: 'no', rule: 3, size: 54, even: true } });
@@ -310,9 +311,9 @@
       draw(k) {
         const { W, H, y0, y1, P } = k, big = isCover(k) || k.kind === 'quote', cols = big ? 4 : 6, s = W / cols;
         const rows = Math.max(1, Math.round(((y1 - y0) * (big ? 0.46 : 0.15) + y0) / s));
-        const inks = [P.ink, P.accent, P.bg];
+        const inks = [P.ink, P.accent, P.pop, P.bg];
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-          const x = c * s, y = r * s, q = (c * 3 + r * 5 + k.index * 2) % 7, a = inks[(c + r) % 3], b = inks[(c + r + 1 + q % 2) % 3];
+          const x = c * s, y = r * s, q = (c * 3 + r * 5 + k.index * 2) % 7, a = inks[(c + r * 3 + k.index) % 4], b = inks[(c + r * 3 + k.index + 1 + q % 3) % 4];
           k.box(a, x, y, s + 1, s + 1);
           if (q === 0) k.pie(b, x, y + s, s, -0.5, 0);
           else if (q === 1) k.pie(b, x + s / 2, y + s / 2, s * 0.36, 0, 2);
@@ -339,11 +340,11 @@
         const { W, H, y0, y1, P } = k, sheet = k.full ? '#111116' : k.bg, ink = k.full ? '#FFFFFF' : k.ink;
         if (!k.full) k.box(P.accent, 0, 0, W, H);
         const o = { ink, back: sheet, mark: k.full ? '#FFFFFF' : k.accent };
-        const win = (x, y, w, h, name) => {
+        const win = (x, y, w, h, name, bar = ink) => {
           k.box('#000000', x + 14, y + 14, w, h, 0, 0.28);
-          k.box(sheet, x, y, w, h); k.box(ink, x, y, w, 62); k.frame(ink, x, y, w, h, 5);
-          k.word(name, x + 24, y + 33, 30, { color: sheet, weight: 700, max: w - 180 });
-          for (let i = 0; i < 2; i++) k.frame(sheet, x + w - 56 - i * 44, y + 20, 24, 24, 4);
+          k.box(sheet, x, y, w, h); k.box(bar, x, y, w, 62); k.frame(ink, x, y, w, h, 5);
+          k.word(name, x + 24, y + 33, 30, { color: bar === ink ? sheet : k.on(bar), weight: 700, max: w - 180 });
+          for (let i = 0; i < 2; i++) k.frame(bar === ink ? sheet : k.on(bar), x + w - 56 - i * 44, y + 20, 24, 24, 4);
         };
         const top = y0 + 50, end = y1 - 60, all = end - top;
         const cover = isCover(k) || k.kind === 'quote', hasBody = !!String(k.card.body || '').trim();
@@ -354,7 +355,7 @@
         k.text('title', { x: 84, y, w: W - 238, h: top + h1 - y - (hasBody ? 76 : 30), size: cover ? 116 : 80, lh: 1.22, font: 'title', ...o });
         if (hasBody) {
           const by = top + h1 - 50, bh = end - by;
-          win(cover ? 230 : 110, by, W - (cover ? 270 : 150), bh, k.page);
+          win(cover ? 230 : 110, by, W - (cover ? 270 : 150), bh, k.page, P.pop);
           const x = cover ? 270 : 150, w = W - (cover ? 350 : 230);
           let t = by + 92;
           if (k.half && !cover) { const h = bh * 0.36; k.photo(113, by + 62, W - 156, h); t += h; }

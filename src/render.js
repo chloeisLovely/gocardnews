@@ -17,16 +17,44 @@
     const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
     return (x + 0.05) / (y + 0.05);
   };
-  // 색 하나에서 글자, 강조, 편집 화면 색을 만듭니다.
+  const best = (on, list) => list.reduce((a, b) => contrast(on, b) > contrast(on, a) ? b : a);
+  // 바탕색 위에 얹을 글자색. 묶음의 색을 먼저 쓰고, 잘 안 읽히면 검정이나 흰색을 씁니다.
+  const readable = (on, p) => {
+    const own = best(on, [p.ink, p.bg]);
+    return contrast(on, own) >= 4.5 ? own : best(on, ['#000000', '#ffffff']);
+  };
+  const until = (from, to, target, against, t = 0) => {
+    let c = mix(from, to, t);
+    while (contrast(c, against) < target && t < 1) c = mix(from, to, t = Math.min(1, t + 0.05));
+    return c;
+  };
+  // 편집 화면 색: floor 밝은 바탕, stage 흰 글자를 얹는 단추
+  const vivid = h => Math.max(...rgb(h)) - Math.min(...rgb(h));
+  const chrome = p => {
+    // 노랑처럼 밝은 색을 어둡게 누르면 탁해지므로, 묶음 안에서 이미 진하고 선명한 색을 먼저 씁니다.
+    const strong = [p.accent, p.bg, p.pop, p.ink].filter(c => contrast(c, '#ffffff') >= 4.5 && vivid(c) > 50);
+    return { floor: mix(p.pop, '#ffffff', 0.5), stage: strong[0] || until(p.accent, '#000000', 5, '#ffffff') };
+  };
+
+  function spin(hex, deg) { // 색상환에서 돌린 색
+    const [r, g, b] = rgb(hex).map(v => v / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo;
+    let h = !d ? 210 : hi === r ? ((g - b) / d) * 60 : hi === g ? ((b - r) / d + 2) * 60 : ((r - g) / d + 4) * 60;
+    h = (h + deg + 720) % 360;
+    const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (0.66 - 0.29 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return '#' + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+  // 색 하나에서 글자, 강조, 곁들임 색을 만듭니다.
   function customPalette(bg) {
-    const dark = contrast(bg, '#000000') >= contrast(bg, '#ffffff');
-    const pole = dark ? '#000000' : '#ffffff';
-    const until = (to, target, against) => {
-      let t = 0.3, c = mix(bg, to, t);
-      while (contrast(c, against) < target && t < 1) c = mix(bg, to, t = Math.min(1, t + 0.05));
-      return c;
-    };
-    return { name: '내 색', bg, ink: until(pole, 9, bg), accent: until(pole, 3, bg), stage: until('#000000', 7, '#ffffff') };
+    const pole = best(bg, ['#000000', '#ffffff']);
+    return { name: '내 색', bg, ink: until(bg, pole, 9, bg, 0.3), accent: until(spin(bg, 180), pole, 3, bg), pop: spin(bg, 70) };
+  }
+  // '카드마다 다른 색': 같은 묶음 안에서 바탕색을 돌려 씁니다.
+  function turnPalette(p, i) {
+    const bg = [p.bg, p.pop, p.accent][i % 3];
+    if (bg === p.bg) return p;
+    const ink = readable(bg, p), rest = [p.accent, p.pop, p.bg].filter(c => c !== bg);
+    const [accent, pop] = contrast(rest[0], bg) >= 1.6 ? rest : [rest[1], rest[0]];
+    return { ...p, bg, to: undefined, ink, accent, pop };
   }
 
   /* ---------- 글 ---------- */
@@ -125,7 +153,8 @@
      reveal: 조립 장면에서 항목별로 드러난 정도(0~1)
      반환값 over: 글이 넘치면 true, regions: 글이 놓인 자리 */
   function renderCard(canvas, card, o) {
-    const { index, total, palette, ratio, handle, image, hide } = o;
+    const { index, total, ratio, handle, image, hide } = o;
+    const palette = o.mix ? turnPalette(o.palette, index) : o.palette;
     const design = DESIGNS[o.design] || DESIGNS.fold;
     const face = !o.font || o.font.auto ? design.type : o.font;
     const { w: W, h: H } = RATIOS[ratio];
@@ -140,7 +169,12 @@
     const regions = [];
     let over = false;
 
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = bg;
+    if (palette.to && bg === palette.bg) {
+      const g = ctx.createLinearGradient(0, 0, W * 0.5, H);
+      g.addColorStop(0, bg); g.addColorStop(1, palette.to); ctx.fillStyle = g;
+    }
+    ctx.fillRect(0, 0, W, H);
     if (full) { cover(ctx, image, 0, 0, W, H); ctx.fillStyle = 'rgba(10,10,14,.56)'; ctx.fillRect(0, 0, W, H); }
 
     const shown = key => o.reveal ? o.reveal[key] || 0 : 1;
@@ -155,7 +189,9 @@
       page: `${index + 1}/${total}`, shown, hidden,
       // 스토리 크기는 위아래가 화면 단추에 가려지므로 글을 안쪽에 둡니다.
       y0: ratio === '9:16' ? 170 : 0, y1: ratio === '9:16' ? H - 230 : H,
-      onAccent: contrast(palette.accent, '#000000') > contrast(palette.accent, '#ffffff') ? '#000000' : '#ffffff',
+      onAccent: readable(palette.accent, palette), on: c => readable(c, palette),
+      // 장식을 번갈아 칠할 때 쓰는 색
+      hue: i => i % 2 ? palette.pop : palette.accent,
       items: String(card.body || '').split('\n').filter(t => t.trim()),
       plain: t => emphasis(t || '').text,
       spill: v => { if (v) over = true; },
@@ -272,12 +308,12 @@
             } else if (mark === 'dash') k.box(point, x, ty + b.step / 2 - 3, size * 0.45, 7, 4);
             else if (mark === 'line') { k.word(j + 1, x, ty + b.step / 2, size, { color: tone, weight: 700 }); k.box(tone, x + size * 1.05, y, 3, h, 0, 0.4); }
             else if (mark === 'no') k.word(String(j + 1).padStart(2, '0'), x, ty + b.step / 2, size, { color: point });
-            else if (mark === 'big') k.word(j + 1, x, mid, Math.min(cell * 0.86, 230), { color: accent, family: 'Black Han Sans' });
+            else if (mark === 'big') k.word(j + 1, x, mid, Math.min(cell * 0.86, 230), { color: !full && contrast(k.hue(j), bg) >= 1.6 ? k.hue(j) : accent, family: 'Black Han Sans' });
             else if (mark === 'pill') {
               ctx.font = b.font;
-              const w = Math.max(...b.lines.map(l => ctx.measureText(l).width)) + 90, ph = b.height + size * 0.8, solid = j % 2 === 0;
-              k.box(solid ? palette.accent : tone, r.x + r.w / 2 - w / 2, mid - ph / 2, w, ph, ph / 2);
-              write(ctx, b, r.x + r.w / 2, mid - b.height / 2, { ink: solid ? k.onAccent : full ? '#111111' : bg, mark: solid ? k.onAccent : bg, center: true });
+              const w = Math.max(...b.lines.map(l => ctx.measureText(l).width)) + 90, ph = b.height + size * 0.8, fill = k.hue(j);
+              k.box(fill, r.x + r.w / 2 - w / 2, mid - ph / 2, w, ph, ph / 2);
+              write(ctx, b, r.x + r.w / 2, mid - b.height / 2, { ink: k.on(fill), mark: k.on(fill), center: true });
               continue;
             }
             write(ctx, b, center ? r.x + r.w / 2 : tx, ty, { ink: tone, mark: accent, center });
@@ -351,7 +387,7 @@
     return { over, regions };
   }
 
-  const api = { renderCard, RATIOS, DESIGNS, customPalette, contrast, emphasis, wrap };
+  const api = { renderCard, RATIOS, DESIGNS, customPalette, turnPalette, chrome, contrast, emphasis, wrap };
   if (typeof module !== 'undefined') module.exports = api;
   else Object.assign(root, api);
 })(this);

@@ -9,7 +9,7 @@
 
   /* ---------- 상태 ---------- */
   let state = {
-    cards: [], at: 0, source: '', addClosing: true, palette: S.defaultPalette, custom: '#7A5CFF',
+    cards: [], at: 0, source: '', addClosing: true, palette: S.defaultPalette, mix: false, custom: '#7A5CFF',
     font: S.defaultFont, ratio: S.defaultRatio, design: S.defaultDesign, handle: S.handle
   };
   try {
@@ -70,7 +70,7 @@
     const c = s.cards[i];
     const image = await Promise.resolve(loadImage(c.photo)).catch(() => null);
     return renderCard(canvas, c, {
-      index: i, total: s.cards.length, palette: colors(s), font: S.fonts[s.font],
+      index: i, total: s.cards.length, palette: colors(s), mix: s.mix, font: S.fonts[s.font],
       ratio: s.ratio, design: s.design, handle: s.handle, image, ...extra
     });
   }
@@ -86,8 +86,8 @@
   }
 
   function theme() {
-    const p = colors(), css = document.documentElement.style;
-    css.setProperty('--bg', p.bg); css.setProperty('--ink', p.ink); css.setProperty('--stage', p.stage);
+    const p = chrome(colors()), css = document.documentElement.style;
+    css.setProperty('--stage', p.stage); css.setProperty('--floor', p.floor);
   }
 
   async function draw() {
@@ -216,45 +216,114 @@
   });
 
   /* ---------- 랜딩 ---------- */
+  // 고리에서 디자인마다 입힐 색 묶음. 이웃한 카드의 분위기가 겹치지 않게 골랐습니다.
+  const SHOW = ['sunset', 'cobalt', 'butter', 'mint', 'news', 'sky', 'lemon', 'gum', 'pine', 'dawn', 'apricot', 'indigo'];
   const looks = Object.keys(DESIGNS).map((design, i) => {
     const t = S.topics[i % S.topics.length];
-    return { design, palette: Object.keys(S.palettes)[(i * 5 + 7) % 12], text: t.text, at: i < S.topics.length ? 0 : 1, topic: t };
+    return { design, palette: SHOW[i], text: t.text, at: i < S.topics.length ? 0 : 1, topic: t };
   });
   let picked = looks[1];
   const ring = createRing($('ring'), {
     onFront(i) {
       const p = S.palettes[looks[i].palette], css = $('home').style;
-      css.setProperty('--air', p.stage); css.setProperty('--type', '#FFFFFF');
+      css.setProperty('--air', chrome(p).floor); css.setProperty('--button', chrome(p).stage);
       picked = looks[i];
-      $('look-name').textContent = `위에서 고른 '${DESIGNS[picked.design].name}' 모양으로 만들어요. 나중에 바꿀 수 있어요.`;
-      $('ring-name').textContent = `${DESIGNS[looks[i].design].name}. 카드를 누르면 이 모양으로 시작해요`;
+      $('look-name').textContent = `맨 위에서 고른 '${DESIGNS[picked.design].name}' 모양으로 만들어요. 나중에 바꿀 수 있어요.`;
+      $('ring-name').textContent = DESIGNS[looks[i].design].name;
     },
-    onPick(i) { build(parseCards(looks[i].text, S.closing), looks[i]); }
+    onPick(i) { if ($('try-title').value.trim()) $('try').requestSubmit(); else build(parseCards(looks[i].text, S.closing), looks[i]); }
   });
   $('ring-prev').onclick = () => ring.turn(1);
   $('ring-next').onclick = () => ring.turn(-1);
-  let ringReady = false;
+  const wear = (k, title) => {
+    const cards = parseCards(k.text, S.closing);
+    if (title) cards[0] = { kind: 'cover', title, body: '' };
+    return { ...state, mix: false, cards, palette: k.palette, design: k.design, font: S.defaultFont, ratio: '4:5' };
+  };
+  const faces = [];
+  let ringReady = false, tries = 0;
   async function drawRing() {
     if (ringReady) return;
     ringReady = true;
     for (const k of looks) {
-      const s = { ...state, cards: parseCards(k.text, S.closing), palette: k.palette, design: k.design, font: S.defaultFont, ratio: '4:5' };
+      const s = wear(k), c = el('canvas');
       await loadFonts(s);
-      ring.add(await snap(el('canvas'), 560, k.at, s), `${DESIGNS[k.design].name} 디자인`, S.palettes[k.palette].accent);
+      faces.push(c);
+      ring.add(await snap(c, 640, k.at, s), `${DESIGNS[k.design].name} 디자인`, S.palettes[k.palette].accent);
+    }
+    if ($('try-title').value) dressRing();
+  }
+  // 쓴 제목을 앞에 있는 카드부터 차례로 입힙니다.
+  async function dressRing() {
+    const id = ++tries, title = $('try-title').value.trim(), at = looks.indexOf(picked), n = looks.length;
+    const order = faces.map((_, i) => i).sort((a, b) => Math.min((a - at + n) % n, (at - a + n) % n) - Math.min((b - at + n) % n, (at - b + n) % n));
+    await loadFonts(wear(looks[at], title));
+    for (const i of order) {
+      if (id !== tries) return;
+      await snap(faces[i], 640, title ? 0 : looks[i].at, wear(looks[i], title));
+      await new Promise(requestAnimationFrame);
     }
   }
-  const demo = createDemo($('demo'), { snap, loadFonts, onFinish: d => begin(d.cards, { palette: d.palette, design: d.design, font: 'auto' }) });
+  $('try-title').oninput = dressRing;
+  $('try').onsubmit = e => {
+    e.preventDefault();
+    const title = $('try-title').value.trim();
+    if (!title) return $('try-title').focus();
+    build([
+      { kind: 'cover', title, body: '' },
+      { kind: 'body', title: '첫 번째 이야기', body: '여기를 눌러 하고 싶은 말을 적어 보세요.' },
+      { kind: 'list', title: '기억할 것', body: '짧게 하나\n짧게 둘\n짧게 셋' },
+      { kind: 'closing', ...S.closing }
+    ], picked);
+  };
+  $('ring').addEventListener('pointerdown', () => $('nudge').classList.add('gone'), { once: true });
+
+  /* 색 입혀 보기 */
+  const CLOSET = [{ design: 'mosaic', topic: 0, at: 0 }, { design: 'number', topic: 3, at: 1 }, { design: 'talk', topic: 2, at: 1 }];
+  let color = 'aurora';
+  async function drawCloset(name) {
+    color = name;
+    const p = S.palettes[name], c = chrome(p);
+    $('closet').style.setProperty('--floor', c.floor); $('closet').style.setProperty('--button', c.stage);
+    $('closet-go').textContent = `'${p.name}' 색으로 시작하기`;
+    $('closet').querySelectorAll('[data-dye]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dye === name));
+    for (let i = 0; i < CLOSET.length; i++) {
+      const k = CLOSET[i], old = $('closet-cards').children[i], s = wear({ text: S.topics[k.topic].text, palette: name, design: k.design });
+      await loadFonts(s);
+      const next = await snap(el('canvas'), 640, k.at, s);
+      if (color !== name) return;
+      old.append(next);
+      const grow = next.animate([{ clipPath: 'circle(0% at 0% 100%)' }, { clipPath: 'circle(150% at 0% 100%)' }], { duration: calm() ? 1 : 650, delay: i * 70, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+      grow.onfinish = () => { while (old.firstChild !== next) old.firstChild.remove(); };
+    }
+  }
+  const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  $('closet-cards').append(...CLOSET.map(() => el('div')));
+  for (const mood of new Set(Object.values(S.palettes).map(p => p.mood))) {
+    const row = el('div');
+    for (const [k, p] of Object.entries(S.palettes)) if (p.mood === mood) {
+      const b = el('button', { title: p.name, onclick: () => drawCloset(k) });
+      b.dataset.dye = k; b.setAttribute('aria-label', `${mood}, ${p.name}`);
+      b.style.background = `linear-gradient(135deg,${p.bg} 45%,${p.accent} 45% 72%,${p.pop} 72%)`;
+      row.append(b);
+    }
+    $('closet-moods').append(el('span', { textContent: mood }), row);
+  }
+  $('closet-go').onclick = () => build(parseCards(S.topics[0].text, S.closing), { design: 'mosaic', palette: color });
+  new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); drawCloset(color); } }, { rootMargin: '300px' }).observe($('closet'));
+
+  const demo = createDemo($('demo'), { snap, loadFonts, onFinish: d => begin(d.cards, { palette: d.palette, design: d.design, font: 'auto', mix: false }) });
 
   /* ---------- 조립 장면 ---------- */
   // 바탕, 제목, 내용 순서로 카드가 한 장씩 지어집니다. 장수가 많아도 4초 안팎에 끝납니다.
   let making = 0;
   async function build(cards, look = {}) {
-    const next = { ...state, palette: look.palette || state.palette, design: look.design || state.design, font: look.design ? 'auto' : state.font, cards };
-    const finish = () => { $('making').hidden = true; begin(cards, { palette: next.palette, design: next.design, font: next.font }); };
+    const next = { ...state, palette: look.palette || state.palette, design: look.design || state.design, font: look.design ? 'auto' : state.font, mix: false, cards };
+    const finish = () => { $('making').hidden = true; begin(cards, { palette: next.palette, design: next.design, font: next.font, mix: false }); };
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return finish();
-    const id = ++making, live = () => id === making, p = colors(next);
+    const id = ++making, live = () => id === making, p = chrome(colors(next));
     const rest = ms => new Promise(ok => setTimeout(ok, ms));
-    $('making').style.background = p.stage; $('making').hidden = false;
+    $('making').style.background = p.floor; $('making').hidden = false;
     $('making-row').replaceChildren(); $('making-text').textContent = '';
     $('making-skip').onclick = () => { making++; finish(); };
     $('making-skip').focus();
@@ -296,6 +365,7 @@
     if (c) for (const k of Object.keys(TEXT)) if ($(k).value !== (c[k] || '')) $(k).value = c[k] || '';
     if ($('handle').value !== state.handle) $('handle').value = state.handle;
     $('source').value = state.source; $('add-closing').checked = state.addClosing;
+    $('mix').checked = state.mix;
     $('custom').value = state.custom.toLowerCase();
   }
   const motion = (frames, duration) => {
@@ -319,7 +389,7 @@
     if (ready) return;
     ready = true;
     for (const t of S.topics) {
-      const s = { ...state, cards: parseCards(t.text, S.closing), palette: t.palette, design: t.design, font: S.defaultFont, ratio: '4:5' };
+      const s = { ...state, mix: false, cards: parseCards(t.text, S.closing), palette: t.palette, design: t.design, font: S.defaultFont, ratio: '4:5' };
       const b = el('button', { onclick: () => build(s.cards, t) }), c = el('canvas');
       b.append(c, `${t.name}, ${s.cards.length}장`);
       $('topics').append(b);
@@ -411,11 +481,16 @@
   $('hero-title').textContent = S.hero.title; $('hero-body').textContent = S.hero.body;
   document.title = `${S.appName} 카드뉴스`;
   options('designs', 'design', Object.entries(DESIGNS), (b, o) => b.append(el('canvas'), o.name));
-  options('palettes', 'palette', Object.entries(S.palettes), (b, o) => {
-    const d = el('span', { className: 'dots' });
-    for (const c of [o.bg, o.ink, o.accent]) { const i = el('i'); i.style.background = c; d.append(i); }
-    b.append(d, o.name);
-  });
+  for (const mood of new Set(Object.values(S.palettes).map(p => p.mood))) {
+    const group = el('div', { id: 'mood-' + $('palettes').children.length, className: 'mood' });
+    $('palettes').append(el('p', { textContent: mood }), group);
+    options(group.id, 'palette', Object.entries(S.palettes).filter(([, p]) => p.mood === mood), (b, o) => {
+      const d = el('span', { className: 'dots' });
+      for (const c of [o.to ? `linear-gradient(135deg,${o.bg},${o.to})` : o.bg, o.accent, o.pop, o.ink]) { const i = el('i'); i.style.background = c; d.append(i); }
+      b.append(d, o.name);
+    });
+  }
+  $('mix').onchange = e => change(() => { state.mix = e.target.checked; });
   options('fonts', 'font', Object.entries(S.fonts), (b, o) => { b.textContent = o.name; if (o.title) b.style.fontFamily = `"${o.title}", sans-serif`; });
   options('ratios', 'ratio', Object.entries(RATIOS), (b, o, v) => b.append(o.name, el('small', { textContent: v })));
   for (const [k, name] of Object.entries(KIND)) {
@@ -435,7 +510,7 @@
   $('add-closing').onchange = e => { state.addClosing = e.target.checked; save(); count(); };
   $('new').onclick = () => show('home');
   $('to-start').onclick = () => { $('start').scrollIntoView({ behavior: 'smooth' }); $('source').focus({ preventScroll: true }); };
-  $('to-demo').onclick = () => show('demo');
+  $('to-demo').onclick = $('see-demo').onclick = () => show('demo');
   $('demo-exit').onclick = () => show('home');
   $('resume').onclick = () => show('editor');
   $('tab-text').onclick = () => tab('text');

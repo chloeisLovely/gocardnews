@@ -2,6 +2,7 @@
    장면에서 만든 카드는 그대로 편집 화면으로 이어집니다. */
 (function (root) {
   const STOP = {};
+  const PAINTS = ['berry', 'butter', 'mint', 'lilac', 'cobalt', 'gum', 'lime', 'tomato', 'pine', 'indigo', 'news', 'sunset'];
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 
@@ -107,12 +108,12 @@
       const far = Math.hypot(box.width, box.height), look = { ...s };
       const over = await Promise.all(leaves.map((_, i) => api.snap(make('canvas', 'pour'), 640, i, look)));
       if (s.palette !== name) return;
-      const color = S.palettes[name].stage;
+      const { floor: color, stage: button } = root.chrome(S.palettes[name]);
       const grow = (el, px, py, r) => el.animate(
         [{ clipPath: `circle(0px at ${px}px ${py}px)` }, { clipPath: `circle(${r}px at ${px}px ${py}px)` }],
         { duration: calm ? 1 : 900, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' });
       wash.style.background = color;
-      grow(wash, x, y, far).onfinish = () => { if (s.palette === name) node.style.setProperty('--tone', color); };
+      grow(wash, x, y, far).onfinish = () => { if (s.palette === name) paintUI(color, button); };
       over.forEach((c, i) => {
         const p = places[i], k = p.w / BASE;
         leaves[i].append(c);
@@ -123,6 +124,7 @@
         };
       });
     }
+    const paintUI = (floor, button) => { node.style.setProperty('--floor', floor); node.style.setProperty('--tone', button); };
     const press = (sel, on) => tools.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', on(b)));
 
     /* ---------- 사진 ---------- */
@@ -218,16 +220,17 @@
       { name: '물들이기', say: '물감을 누르면 모든 카드에 번져요', ms: 5200, async play(id) {
         spread(40);
         const wrap = make('div', 'paints');
-        for (const [k, p] of Object.entries(S.palettes)) {
+        for (const k of PAINTS) {
+          const p = S.palettes[k];
           const b = make('button'); b.dataset.color = k; b.title = p.name; b.setAttribute('aria-label', p.name);
-          b.style.background = `linear-gradient(135deg,${p.bg} 50%,${p.accent} 50%)`;
+          b.style.background = `linear-gradient(135deg,${p.bg} 40%,${p.accent} 40% 70%,${p.pop} 70%)`;
           b.onclick = () => { take(); pour(k, b); };
           wrap.append(b);
         }
         tools.replaceChildren(wrap);
         press('[data-color]', b => b.dataset.color === s.palette);
         await wait(700, id);
-        for (const k of ['mint', 'brick', 'lilac']) { await wait(1250, id); await pour(k, wrap.querySelector(`[data-color=${k}]`)); }
+        for (const k of ['mint', 'cobalt', 'sunset']) { await wait(1250, id); await pour(k, wrap.querySelector(`[data-color=${k}]`)); }
         await wait(700, id);
       } },
       { name: '담아 가기', say: '한 묶음으로 저장하거나, 이어서 고쳐요', ms: 2600, async play(id) {
@@ -279,7 +282,7 @@
       s = { cards: root.parseCards(S.demo, S.closing), palette: 'paper', design: 'fold', font: S.defaultFont, ratio: '4:5', handle: S.handle, touched: false };
       stage.querySelectorAll('.leaf-card').forEach(l => l.remove());
       leaves = s.cards.map(() => { const l = make('div', 'leaf-card'); l.append(make('canvas')); stage.append(l); return l; });
-      node.style.setProperty('--tone', S.palettes.sky.stage);
+      const c = root.chrome(S.palettes.sky); paintUI(c.floor, c.stage);
       wash.getAnimations().forEach(a => a.cancel()); wash.style.background = 'none';
       return repaint();
     }
